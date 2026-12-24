@@ -1,0 +1,9 @@
+{
+  "name": "family-sevens",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The card game Sevens for families, online",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
