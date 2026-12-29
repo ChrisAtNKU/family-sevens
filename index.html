@@ -36,6 +36,10 @@ main{max-width:760px;margin:0 auto;padding:16px}
 #home form{display:grid;gap:14px;max-width:420px;width:100%;margin:0 auto}
 .joinrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
 #home p{margin:0;text-align:center}
+#past{display:grid;gap:10px;max-width:420px;width:100%;margin:0 auto}
+#past h2{font-size:22px}
+#pastList{display:grid;gap:8px}
+#pastList button{background:var(--deep);color:#fff;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px}
 </style>
 <main id="home">
   <div class="fan" aria-hidden="true"><b>7<i>♠&#xFE0E;</i></b><b class="red">7<i>♥&#xFE0E;</i></b><b>7<i>♣&#xFE0E;</i></b><b class="red">7<i>♦&#xFE0E;</i></b></div>
@@ -49,6 +53,7 @@ main{max-width:760px;margin:0 auto;padding:16px}
     <button type="button" id="practice" class="quiet">Practice against the computer</button>
     <p id="offline" hidden>This is the practice preview. Family games with a room code work once the app is on its own web address.</p>
   </form>
+  <section id="past" hidden><h2>Past score sheets</h2><div id="pastList"></div></section>
 </main>
 
 <style>
@@ -66,18 +71,13 @@ main{max-width:760px;margin:0 auto;padding:16px}
 .aces input:checked+span{background:var(--sun);color:var(--ink)}
 .aces input:focus-visible+span{outline:3px solid #fff;outline-offset:2px}
 #lobby p{margin:0}
-#scoreForm,#scoreFields{display:grid;gap:12px}
-#scoreForm{background:var(--deep);border-radius:12px;padding:14px}
-#scoreFields label{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px;align-items:center;font-weight:700}
-#scoreFields input{height:46px;border:0;border-radius:8px;padding:0 12px;background:#fff;color:var(--ink);font-weight:700;width:100%}
 </style>
 <main id="lobby" hidden>
   <div><h2 id="lobbyTitle">Your room code</h2><div class="code" id="showCode"></div><p id="lobbyHint">Family members open this same page and enter the code.</p></div>
   <div class="row" id="shareRow"><button type="button" id="copy" class="quiet">Copy invite link</button></div>
   <ul id="seats"></ul>
   <fieldset class="aces"><legend>Points for an ace left in your hand</legend><label for="ace10"><input type="radio" name="aces" id="ace10" value="10"><span>10 points</span></label><label for="ace15"><input type="radio" name="aces" id="ace15" value="15"><span>15 points</span></label></fieldset>
-  <div class="row"><button type="button" id="deal">Deal the cards</button><button type="button" id="addBot" class="quiet">Add a computer player</button><button type="button" id="leave1" class="quiet">Leave</button><button type="button" id="editScores" class="quiet">Enter current scores</button></div>
-  <form id="scoreForm" hidden><p>Type each person’s running total. New rounds add to it.</p><div id="scoreFields"></div><div class="row"><button type="submit">Save scores</button><button type="button" id="cancelScores" class="quiet">Cancel</button></div></form>
+  <div class="row"><button type="button" id="deal">Deal the cards</button><button type="button" id="addBot" class="quiet">Add a computer player</button><button type="button" id="leave1" class="quiet">Leave</button><button type="button" id="sheet1" class="quiet">Score sheet</button></div>
 </main>
 
 <style>
@@ -134,10 +134,30 @@ main{max-width:760px;margin:0 auto;padding:16px}
   <div class="row" id="giveRow" hidden><button type="button" id="give"></button></div>
   <div class="row" id="aceRow" hidden><button type="button" id="aceLow">Next to the 2</button><button type="button" id="aceHigh">Next to the king</button></div>
   <div id="scores" hidden></div>
-  <div class="row" id="overRow" hidden><button type="button" id="again">Deal another round</button><button type="button" id="table" class="quiet">Change players</button></div>
+  <div class="row" id="overRow" hidden><button type="button" id="again">Deal another round</button><button type="button" id="sheet3">Score sheet</button><button type="button" id="table" class="quiet">Change players</button></div>
   <div class="hand" id="hand"></div>
   <ul class="log" id="log"></ul>
-  <div class="row"><button type="button" id="size" class="quiet"></button><button type="button" id="leave2" class="quiet">Leave the game</button></div>
+  <div class="row"><button type="button" id="sheet2" class="quiet">Score sheet</button><button type="button" id="size" class="quiet"></button><button type="button" id="leave2" class="quiet">Leave the game</button></div>
+</main>
+<style>
+#sheet{display:grid;gap:16px}
+#sheet h2{font-size:32px}
+#sheet p{margin:0}
+.scroll{overflow-x:auto;background:var(--deep);border-radius:12px;padding:6px 10px}
+#sheet table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#sheet th,#sheet td{padding:8px 5px;text-align:right;font-weight:700;border-bottom:1px solid var(--slot)}
+#sheet th:first-child,#sheet td:first-child{text-align:left;color:var(--soft);font-weight:500}
+#sheet th button{min-height:44px;padding:0 2px;background:none;color:var(--sun);max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+#sheet tfoot td{border:0;font-weight:900;color:var(--sun)}
+#sheet textarea{width:100%;height:120px;border:0;border-radius:10px;padding:10px;background:#fff;color:var(--ink);font:14px/1.4 ui-monospace,monospace}
+</style>
+<main id="sheet" hidden>
+  <div><h2>Score sheet</h2><p id="sheetWhen"></p></div>
+  <div class="scroll"><table><thead id="sheetHead"></thead><tbody id="sheetBody"></tbody><tfoot id="sheetFoot"></tfoot></table></div>
+  <p>Tap a name to move that column left, so the order matches your own sheet. This device remembers it.</p>
+  <div class="row"><button type="button" id="copyScores">Copy scores only</button><button type="button" id="copyAll">Copy with names and dates</button><button type="button" id="saveCsv" class="quiet">Download as CSV</button></div>
+  <div id="manual" hidden><p>Copying was blocked. Select this text and copy it yourself:</p><textarea id="manualText" readonly aria-label="Scores to copy"></textarea></div>
+  <div class="row"><button type="button" id="sheetBack" class="quiet">Back</button></div>
 </main>
 <div id="toast" role="alert" hidden></div>
 
@@ -158,13 +178,14 @@ const store = {
 let big = store.get('cards') !== 'all'; // each person's own choice, kept on their device
 let seat = null;      // {code, token} when online
 let local = null;     // the whole game when practicing
+let sheet = null;     // the score sheet on screen: { data, phase }, with no phase when opened from the start screen
 let view = null, picked = null, editing = false, busy = false, pollTimer = 0, botTimer = 0, toastTimer = 0, drawnV = -1, wasMine = false;
 
 function toast(text) {
   $('toast').textContent = text; $('toast').hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4000);
 }
-function show(id) { for (const s of ['home', 'lobby', 'play']) $(s).hidden = s !== id; }
+function show(id) { for (const s of ['home', 'lobby', 'play', 'sheet']) $(s).hidden = s !== id; }
 
 async function api(route, data) {
   const r = await fetch('api/' + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}) });
@@ -182,13 +203,13 @@ function sit(r) {
 }
 function goHome() {
   clearTimeout(pollTimer); clearTimeout(botTimer);
-  seat = local = view = picked = null; editing = false;
+  seat = local = view = picked = sheet = null; editing = false; drawPast();
   store.set('seat', null); document.title = 'Strobel Family Sevens'; show('home');
 }
 function take(r) {
   if (r.gone) { goHome(); toast(r.error); return; }
   if (r.error) toast(r.error);
-  if (r.view && (!view || r.view.v >= view.v)) { view = r.view; draw(); }
+  if (r.view && (!view || r.view.v >= view.v)) { view = r.view; keepSession(); draw(); }
 }
 async function poll() {
   clearTimeout(pollTimer);
@@ -237,7 +258,12 @@ function practiceBots() {
 
 // ---- drawing ----
 function draw() {
-  if (view.phase === 'play') { editing = false; $('scoreForm').hidden = true; }
+  if (view.phase === 'play') editing = false;
+  if (sheet) {
+    // Stay on the score sheet, unless someone has just dealt the next hand.
+    if (sheet.phase !== 'play' && view.phase === 'play') sheet = null;
+    else { if (sheet.phase) sheet = { phase: view.phase, data: thisSession() }; drawSheet(); return show('sheet'); }
+  }
   if (view.phase === 'lobby' || editing) { drawLobby(); show('lobby'); }
   else { drawPlay(); show('play'); }
 }
@@ -248,8 +274,8 @@ function drawLobby() {
   $('lobbyHint').hidden = $('shareRow').hidden = !!local;
   $('ace10').checked = view.acePoints === 10;
   $('ace15').checked = view.acePoints === 15;
-  $('editScores').hidden = !!local;
   const short = S.MIN_PLAYERS - view.players.length;
+  $('sheet1').hidden = !view.hands.length;
   $('deal').disabled = short > 0;
   $('deal').textContent = short > 0 ? 'Waiting for ' + short + ' more' : 'Deal the cards';
   $('addBot').disabled = view.players.length >= S.MAX_PLAYERS;
@@ -260,7 +286,7 @@ function drawLobby() {
     if (p.away) notes.push('away');
     if (p.points || p.wins) notes.push(pts(p.points));
     li.append(el('span', '', p.name + (notes.length ? ' (' + notes.join(', ') + ')' : '')));
-    if (p.bot) {
+    if (p.bot || (p.away && i !== view.you)) {
       const b = el('button', 'quiet', 'Remove');
       b.type = 'button'; b.setAttribute('aria-label', 'Remove ' + p.name);
       b.onclick = () => send('removeBot', { seat: i });
@@ -331,6 +357,7 @@ function drawPlay() {
   $('give').disabled = !picked;
   $('give').textContent = picked ? 'Give the ' + S.cardName(picked) : 'Pick a card below';
   $('overRow').hidden = !over;
+  $('sheet2').hidden = over || !v.hands.length;
 
   $('hand').hidden = over;
   $('hand').replaceChildren(...v.hand.map(c => {
@@ -379,6 +406,69 @@ function drawScores() {
   }));
 }
 
+// ---- score sheets ----
+// This device keeps the last sessions it played in, even if the server restarts.
+const readList = k => { try { const a = JSON.parse(store.get(k)); return Array.isArray(a) ? a : []; } catch { return []; } };
+const thisSession = () => ({ id: (seat ? seat.code : 'practice') + view.session, hands: view.hands });
+function keepSession() {
+  if (!seat || !view.hands.length) return;
+  const s = thisSession(), list = readList('sessions'), old = list.find(x => x.id === s.id);
+  if (old && old.hands.length >= s.hands.length) return;
+  store.set('sessions', JSON.stringify([s, ...list.filter(x => x.id !== s.id)].slice(0, 10)));
+}
+const handsText = n => n + (n === 1 ? ' hand' : ' hands');
+function drawPast() {
+  const list = readList('sessions').filter(s => s && Array.isArray(s.hands) && s.hands.length);
+  $('past').hidden = !list.length;
+  $('pastList').replaceChildren(...list.map(s => {
+    const b = el('button'); b.type = 'button';
+    b.append(el('span', '', new Date(s.hands[0].t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })), el('span', '', handsText(s.hands.length)));
+    b.onclick = () => { sheet = { data: s }; $('manual').hidden = true; drawSheet(); show('sheet'); scrollTo(0, 0); };
+    return b;
+  }));
+}
+// Columns in this device's chosen order. A blank cell means that person did not play that hand.
+function sheetTable() {
+  const names = new Map(), order = readList('order');
+  for (const h of sheet.data.hands) for (const [n] of h.s) if (!names.has(n.toLowerCase())) names.set(n.toLowerCase(), n);
+  const place = k => { const i = order.indexOf(k); return i < 0 ? 999 : i; };
+  const keys = [...names.keys()].sort((a, b) => place(a) - place(b));
+  const rows = sheet.data.hands.map(h => keys.map(k => { const e = h.s.find(x => x[0].toLowerCase() === k); return e ? e[1] : ''; }));
+  return { keys, names: keys.map(k => names.get(k)), rows };
+}
+function drawSheet() {
+  const { keys, names, rows } = sheetTable(), hands = sheet.data.hands;
+  const line = (tag, cells) => { const tr = el('tr'); tr.append(...cells.map(c => { const d = el(tag); d.append(c); return d; })); return tr; };
+  $('sheetWhen').textContent = hands.length ? new Date(hands[0].t).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }) + ', ' + handsText(hands.length) : '';
+  $('sheetHead').replaceChildren(line('th', ['Hand', ...names.map((n, i) => {
+    const b = el('button', '', n); b.type = 'button'; b.setAttribute('aria-label', 'Move ' + n + ' left');
+    b.onclick = () => {
+      const k = keys.slice(), [me] = k.splice(i, 1);
+      k.splice(i ? i - 1 : k.length, 0, me);
+      store.set('order', JSON.stringify([...k, ...readList('order').filter(x => !k.includes(x))].slice(0, 40)));
+      drawSheet();
+    };
+    return b;
+  })]));
+  $('sheetBody').replaceChildren(...rows.map((r, i) => line('td', [String(i + 1), ...r.map(String)])));
+  $('sheetFoot').replaceChildren(line('td', ['Total', ...keys.map((_, c) => rows.reduce((a, r) => a + (r[c] || 0), 0).toLocaleString())]));
+}
+function sheetGrid(full) {
+  const { names, rows } = sheetTable();
+  if (!full) return rows;
+  return [['Date', 'Hand', ...names], ...rows.map((r, i) => [new Date(sheet.data.hands[i].t).toLocaleDateString(), i + 1, ...r])];
+}
+async function copySheet(full) {
+  const text = sheetGrid(full).map(r => r.join('\t')).join('\n');
+  $('manual').hidden = true;
+  try { await navigator.clipboard.writeText(text); toast('Copied. In Numbers, click once on a cell and paste.'); }
+  catch { $('manualText').value = text; $('manual').hidden = false; $('manualText').select(); }
+}
+function openSheet() {
+  sheet = { phase: view.phase, data: thisSession() };
+  $('manual').hidden = true; drawSheet(); show('sheet'); scrollTo(0, 0);
+}
+
 // ---- buttons ----
 const myName = () => { const n = $('name').value.trim(); if (n) store.set('name', n); return n; };
 async function enter(route, data) {
@@ -413,22 +503,18 @@ $('ace10').onchange = $('ace15').onchange = e => send('aces', { points: +e.targe
 $('give').onclick = () => { if (picked) send('give', { card: picked }); };
 $('aceLow').onclick = () => send('play', { card: 'S1', end: 'low' });
 $('aceHigh').onclick = () => send('play', { card: 'S1', end: 'high' });
-$('editScores').onclick = () => {
-  $('scoreFields').replaceChildren(...view.players.filter(p => !p.cpu).map((p, k) => {
-    const l = el('label', '', p.name), n = el('input');
-    n.id = l.htmlFor = 'total' + k; n.inputMode = 'numeric'; n.value = p.points; n.dataset.name = p.name;
-    l.append(n); return l;
-  }));
-  $('scoreForm').hidden = false; $('total0').focus(); $('total0').select();
+$('sheet1').onclick = $('sheet2').onclick = $('sheet3').onclick = openSheet;
+$('copyScores').onclick = () => copySheet(false);
+$('copyAll').onclick = () => copySheet(true);
+$('saveCsv').onclick = () => {
+  const csv = sheetGrid(true).map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const d = new Date(sheet.data.hands[0].t), two = n => String(n).padStart(2, '0'), a = el('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'Sevens ' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + '.csv';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
-$('cancelScores').onclick = () => { $('scoreForm').hidden = true; };
-$('scoreForm').onsubmit = e => {
-  e.preventDefault();
-  const totals = [...$('scoreFields').querySelectorAll('input')].map(n => [n.dataset.name, n.value.replace(/[,\s]/g, '')]);
-  if (totals.some(t => !/^\d{1,6}$/.test(t[1]))) return toast('Scores must be whole numbers.');
-  send('scores', { totals: totals.map(t => [t[0], +t[1]]) });
-  $('scoreForm').hidden = true;
-};
+$('sheetBack').onclick = () => { const live = sheet.phase; sheet = null; if (live && view) draw(); else show('home'); };
 $('table').onclick = () => { editing = true; draw(); };
 $('leave1').onclick = () => send('leave');
 $('size').onclick = () => { big = !big; store.set('cards', big ? 'big' : 'all'); drawPlay(); scrollTo(0, 0); };
@@ -440,12 +526,13 @@ $('leave2').onclick = () => {
 
 // ---- first load ----
 $('name').value = store.get('name') || '';
+drawPast();
 const invited = /^#[A-Za-z]{4}$/.test(location.hash) ? location.hash.slice(1).toUpperCase() : '';
 $('code').value = invited;
 (async () => {
   let online = false;
   try { online = (await api('health')).app === 'sevens'; } catch {}
-  if (!online) { $('online').style.display = 'none'; $('online').hidden = true; $('offline').hidden = false; $('practice').classList.remove('quiet'); return; }
+  if (!online) { $('online').style.display = 'none'; $('online').hidden = $('saveCsv').hidden = true; $('offline').hidden = false; $('practice').classList.remove('quiet'); return; }
   let old = null;
   try { old = JSON.parse(store.get('seat')); } catch {}
   if (old && old.token && !local && !seat && (!invited || invited === old.code)) { seat = old; poll(); }

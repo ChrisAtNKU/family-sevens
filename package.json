@@ -4,6 +4,7 @@
   "private": true,
   "description": "The card game Sevens for families, online",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
+  "scripts": { "start": "node server.js",
+    "build": "echo nothing to build" },
   "engines": { "node": ">=18" }
 }

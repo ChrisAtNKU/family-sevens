@@ -17,12 +17,16 @@
     return {
       phase: 'lobby', players: [], table: { S: null, H: null, C: null, D: null }, extras: [],
       turn: 0, pending: null, gift: null, last: [], log: [], winner: -1, dealer: -1,
+      session: Date.now(), hands: [], // every finished hand: { t: when, s: [[name, points], ...] }
       acePoints: 10, aceHigh: null, v: 1
     };
   }
 
   function addPlayer(g, p) {
-    g.players.push(Object.assign({ name: 'Player', bot: false, sub: false, wins: 0, points: 0, round: 0, n: 0, hand: [] }, p));
+    // Someone coming back to the table picks up the points they had this session.
+    const mine = g.hands.flatMap(h => h.s).filter(e => e[0].toLowerCase() === (p.name || '').toLowerCase());
+    const points = mine.reduce((a, e) => a + e[1], 0), wins = mine.filter(e => e[2]).length;
+    g.players.push(Object.assign({ name: 'Player', bot: false, sub: false, wins, points, round: 0, hand: [] }, p));
     g.v++;
   }
 
@@ -128,7 +132,8 @@
     g.winner = i;
     g.pending = null;
     g.players[i].wins++;
-    g.players.forEach(p => { p.round = total(g, p.hand); p.points += p.round; p.n++; });
+    g.players.forEach(p => { p.round = total(g, p.hand); p.points += p.round; });
+    g.hands.push({ t: Date.now(), s: g.players.map((p, k) => [p.name, p.round, k === i ? 1 : 0]) });
     say(g, g.players[i].name + ' is out of cards and wins!');
   }
 
@@ -205,7 +210,7 @@
     const me = g.players[i], act = actor(g);
     return {
       v: g.v, phase: g.phase, you: i, table: g.table, extras: g.extras, turn: g.turn, pending: g.pending,
-      actor: act, last: g.last, log: g.log.slice(-5), winner: g.winner, acePoints: g.acePoints,
+      actor: act, last: g.last, log: g.log.slice(-5), winner: g.winner, acePoints: g.acePoints, session: g.session, hands: g.hands,
       players: g.players.map(p => ({ name: p.name, bot: p.bot, cpu: !!p.cpu, sub: p.sub, wins: p.wins, points: p.points, round: p.round, count: p.hand.length, away: !!p.away,
         left: g.phase === 'over' ? sorted(p.hand) : null })), // hands are shown only once the round is over
       aceHigh: g.aceHigh, aceEnds: act === i && !g.pending && me.hand.includes('S1') ? aceEnds(g, 'S1') : [],

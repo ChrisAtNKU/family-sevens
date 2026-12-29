@@ -1,7 +1,6 @@
 // Sevens server. No packages to install: run it with "node server.js".
 // Games live in memory, so restarting the server ends any round in progress.
-// Running totals survive that: every player's browser keeps a copy of the score book in a cookie,
-// and a new room picks the newest total for each name from the browsers that join it.
+// Each player's browser keeps the score sheets of the sessions it was in, so finished hands are not lost.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -18,42 +17,8 @@ const FILES = { '/': ['index.html', 'text/html'], '/game.js': ['game.js', 'text/
 
 const rooms = new Map();
 
-// ---- score book: { "lowercase name": [points, rounds won, updates] } ----
-const MAX_BOOK = 24;
-const key = name => name.toLowerCase();
-const whole = (x, max) => Number.isInteger(x) && x >= 0 && x <= max;
-const newer = (a, b) => !b || a[2] > b[2];
-
-function readBook(cookies) {
-  const book = new Map(), m = /(?:^|;\s*)scores=([^;]*)/.exec(cookies || '');
-  if (!m) return book;
-  try {
-    for (const [name, e] of JSON.parse(decodeURIComponent(m[1])).slice(0, MAX_BOOK))
-      if (cleanName(name) === name && whole(e[0], 1e6) && whole(e[1], 1e6) && whole(e[2], 1e6)) book.set(key(name), [e[0], e[1], e[2]]);
-  } catch {}
-  return book;
-}
-function mergeBook(into, from) {
-  for (const [name, e] of from) if (newer(e, into.get(name)) && (into.has(name) || into.size < MAX_BOOK)) into.set(name, e);
-  return into;
-}
-// Bring in totals from someone's browser, then update anyone at the table whose total was older.
-function openBook(room, book) {
-  saveBook(room);
-  mergeBook(room.book, book);
-  if (room.game.phase === 'play') return;
-  for (const p of room.game.players) {
-    const e = !p.cpu && room.book.get(key(p.name));
-    if (e && e[2] > p.n) { [p.points, p.wins, p.n] = e; room.game.v++; }
-  }
-}
-function saveBook(room) {
-  for (const p of room.game.players) if (!p.cpu && p.n) mergeBook(room.book, [[key(p.name), [p.points, p.wins, p.n]]]);
-  return room.book;
-}
-const bookCookie = book => encodeURIComponent(JSON.stringify([...book].sort((a, b) => a[0] < b[0] ? -1 : 1)));
-
 const isHuman = p => !p.bot;
+const hasLeft = p => p.bot && !p.cpu; // walked away mid-round; the computer is finishing for them
 const isAway = p => isHuman(p) && Date.now() - p.seen > AWAY_MS;
 const cleanName = n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 14);
 
@@ -67,8 +32,8 @@ function newCode() {
 
 function seat(room, name) {
   const token = crypto.randomBytes(16).toString('hex');
-  const [points, wins, n] = room.book.get(key(name)) || [0, 0, 0];
-  S.addPlayer(room.game, { name, token, seen: Date.now(), points, wins, n });
+  S.addPlayer(room.game, { name, token, seen: Date.now() });
+  room.game.phase = 'lobby';
   return { code: room.code, token };
 }
 
@@ -89,29 +54,28 @@ function wakeBotsIfWatched(room) {
 }
 
 const actions = {
-  start: (g, i) => S.start(g, crypto.randomInt),
-  play: (g, i, b) => S.play(g, i, String(b.card), b.end),
-  // Type in totals, for example from a paper score sheet.
-  scores(g, i, b) {
-    if (g.phase === 'play') return 'Wait until this round is over.';
-    if (!Array.isArray(b.totals) || !b.totals.every(t => Array.isArray(t) && whole(t[1], 1e6))) return 'Scores must be whole numbers.';
-    for (const [name, points] of b.totals) {
-      const p = g.players.find(x => !x.cpu && x.name === name);
-      if (p && p.points !== points) { p.points = points; p.n++; }
+  start(g) {
+    if (g.phase !== 'play') {
+      const names = list => list.map(p => p.name).join(' and ');
+      const left = g.players.filter(hasLeft), away = g.players.filter(isAway);
+      if (left.length) { g.phase = 'lobby'; g.v++; return names(left) + ' left the game. Check the players, then deal.'; }
+      if (away.length) return names(away) + (away.length > 1 ? ' are' : ' is') + ' offline. Wait for them, or remove them with Change players.';
     }
-    g.v++;
+    return S.start(g, crypto.randomInt);
   },
+  play: (g, i, b) => S.play(g, i, String(b.card), b.end),
   give: (g, i, b) => S.give(g, i, String(b.card)),
   addBot(g) {
     if (g.phase === 'play') return 'Wait until this round is over.';
     if (g.players.length >= S.MAX_PLAYERS) return 'The table is full.';
     const name = BOT_NAMES.find(n => !g.players.some(p => p.name === n)) || 'Computer';
     S.addPlayer(g, { name, bot: true, cpu: true });
+    g.phase = 'lobby';
   },
   removeBot(g, i, b) {
     if (g.phase === 'play') return 'Wait until this round is over.';
     const p = g.players[b.seat];
-    if (!p || !p.bot) return 'That seat is not a computer player.';
+    if (!p || b.seat === i || !(p.bot || isAway(p))) return 'That player is still here.';
     g.players.splice(b.seat, 1);
     g.phase = 'lobby';
     g.v++;
@@ -137,13 +101,13 @@ const actions = {
   }
 };
 
-function handle(route, b, book, out) {
+function handle(route, b) {
   if (route === 'health') return { ok: true, app: 'sevens' };
   if (route === 'create') {
     const name = cleanName(b.name);
     if (!name) return { error: 'Please enter your name.' };
     if (rooms.size >= MAX_ROOMS) return { error: 'The server is full. Try again later.' };
-    const room = { code: newCode(), game: S.newGame(), touched: Date.now(), timer: null, book };
+    const room = { code: newCode(), game: S.newGame(), touched: Date.now(), timer: null };
     rooms.set(room.code, room);
     return seat(room, name);
   }
@@ -156,7 +120,6 @@ function handle(route, b, book, out) {
   if (route === 'join') {
     const name = cleanName(b.name);
     if (!name) return { error: 'Please enter your name.' };
-    openBook(room, book);
     const same = g.players.find(p => p.name.toLowerCase() === name.toLowerCase());
     if (same) {
       // Same name and that seat has gone quiet: they are coming back on another device.
@@ -182,7 +145,6 @@ function handle(route, b, book, out) {
   if (route === 'act') {
     const act = Object.hasOwn(actions, b.type) && actions[b.type];
     error = act ? act(g, i, b) : 'Unknown action.';
-    out.book = saveBook(room);
     if (b.type === 'leave') { wakeBotsIfWatched(room); return { left: true }; }
   } else if (route !== 'state') return { error: 'Unknown request.' };
 
@@ -190,16 +152,16 @@ function handle(route, b, book, out) {
     const away = isAway(p);
     if (away !== !!p.away) { p.away = away; g.v++; }
   }
-  out.book = saveBook(room);
+  // Seats of people who left mid-round are cleared once the table is back at the setup screen.
+  if (g.phase === 'lobby' && g.players.some(hasLeft)) { g.players = g.players.filter(p => !hasLeft(p)); g.v++; }
   wakeBots(room);
   if (!error && b.v === g.v) return { same: true };
-  return { error: error || undefined, view: S.view(g, i) };
+  return { error: error || undefined, view: S.view(g, g.players.indexOf(me)) };
 }
 
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
-  const send = (status, type, body, cookie) => {
-    if (cookie) res.setHeader('Set-Cookie', cookie);
+  const send = (status, type, body) => {
     res.writeHead(status, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     res.end(body);
   };
@@ -207,21 +169,15 @@ const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', d => { body += d; if (body.length > 4000) req.destroy(); });
     req.on('end', () => {
-      let out, cookie;
+      let out;
       try {
         const data = JSON.parse(body || '{}');
-        const mine = readBook(req.headers.cookie), side = {};
-        out = handle(url.slice(5), data && typeof data === 'object' ? data : {}, new Map(mine), side);
-        if (side.book && side.book.size) {
-          const before = bookCookie(mine), after = bookCookie(mergeBook(mine, side.book));
-          if (after !== before) cookie = 'scores=' + after + '; Path=/; Max-Age=34560000; HttpOnly; SameSite=Lax' +
-            (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
-        }
+        out = handle(url.slice(5), data && typeof data === 'object' ? data : {});
       } catch (e) {
         if (!(e instanceof SyntaxError)) console.error(e);
         out = { error: 'That did not work. Please try again.' };
       }
-      send(200, 'application/json', JSON.stringify(out), cookie);
+      send(200, 'application/json', JSON.stringify(out));
     });
     return;
   }
@@ -235,3 +191,4 @@ setInterval(() => {
 }, 600000).unref();
 
 server.listen(PORT, () => console.log('Sevens is running at http://localhost:' + PORT));
+module.exports = { server, PORT };
